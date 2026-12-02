@@ -17,7 +17,8 @@
  * 1 Jan 2027) and scores 33-34.
  */
 
-export type AiProvider = "gemini" | "openrouter";
+// "any" tries its OpenRouter models in order, then every Gemini model.
+export type AiProvider = "gemini" | "openrouter" | "any";
 
 export type OpenRouterModel = {
   label: string;
@@ -86,6 +87,18 @@ export const AI_CHOICES: AiChoice[] = [
       "Google Gemini 4 Hydrogen, called directly. Falls back to Gemini 3.x Flash if busy or out of quota.",
     provider: "gemini",
     models: ["gemini-4-hydrogen"],
+  },
+  {
+    id: "any",
+    label: "Any",
+    description:
+      "Whichever model answers first: DeepSeek V4.1 Flash, then Claude Haiku 5.5 and GLM-5.3-Flash on OpenRouter, then Gemini.",
+    provider: "any",
+    models: [
+      "deepseek/deepseek-v4.1-flash-1017",
+      "anthropic/claude-haiku-5.5",
+      "z-ai/glm-5.3-flash",
+    ],
   },
   {
     id: "best",

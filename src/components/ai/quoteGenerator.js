@@ -82,7 +82,7 @@ ${exampleText}
         }
         return quote;
       },
-      { label: "quoteGenerator", onAttempt: logAttempt }
+      { label: "quoteGenerator", onAttempt: logAttempt, purpose: "quotes" }
     );
 
     return result;
@@ -150,6 +150,7 @@ export async function generateQuotesBatch(
     {
       label: "quoteGenerator",
       onAttempt: logAttempt,
+      purpose: "quotes",
       // A batch isn't streamed, so the whole reply (up to 20 quotes plus the
       // model's reasoning) has to land inside this, not just the first words.
       openTimeoutMs: BATCH_TIMEOUT_MS,

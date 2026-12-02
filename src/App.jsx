@@ -311,11 +311,34 @@ function App() {
   const TARGET_POOL_SIZE = 35;
   const REFILL_BELOW = 30;
   const REFILL_THROTTLE_MS = 30000;
+  // Set once the user moves past a quote (finishes or skips it). Until then a
+  // low pool isn't refilled, so just opening the app costs no AI calls.
+  const refillArmed = useRef(false);
 
   const poolIsLow = () => {
-    const { mode: m, availableQuotes: quotes, freshQuotes: canRefill } = latest.current;
-    if (m === "words" || !canRefill) return false;
-    return quotes !== undefined && quotes.length < REFILL_BELOW;
+    const {
+      mode: m,
+      availableQuotes: quotes,
+      freshQuotes: canRefill,
+      category: c,
+    } = latest.current;
+    if (m === "words" || !canRefill || quotes === undefined) return false;
+    // An empty custom topic has no built-in quotes to show meanwhile, so it
+    // fills straight away.
+    const emptyCustom = isCustomCategory(c) && quotes.length === 0;
+    if (!refillArmed.current && !emptyCustom) return false;
+    return quotes.length < REFILL_BELOW;
+  };
+
+  /** The user asked for the next quote (results screen or the new-quote button). */
+  const advanceQuote = () => {
+    generateNewSentence(category);
+    if (!refillArmed.current) {
+      refillArmed.current = true;
+      // The pool-size effect only re-runs when a quote is retired, and a
+      // built-in fallback quote never is, so check here as well.
+      refillIfLow();
+    }
   };
 
   /** How many quotes are needed to bring a category with `have` quotes back to target. */
@@ -768,7 +791,7 @@ function App() {
                   className="mode-chip mode-chip-icon"
                   title="Get a new quote or word set"
                   onClick={() => {
-                    generateNewSentence(category);
+                    advanceQuote();
                     handleFocusClick();
                   }}
                 >
@@ -831,7 +854,7 @@ function App() {
                 onFinish={handleGameFinish}
                 mistakesMode={currentMistakesMode}
                 SENTENCES={sentance}
-                onReset={() => generateNewSentence(category)}
+                onReset={advanceQuote}
                 forwardedRef={inputRef}
                 mode={mode}
                 canSaveQuote={mode === "quote"}

@@ -82,7 +82,8 @@ export const ai = {
 // AiModelPicker.jsx; everyone else follows the deployment default)
 // ---------------------------------------------------------------------------
 
-const CHOICE_KEY = "type-tracker:ai-choice:v1";
+// v2: the picker became a Gemini/Any toggle, so the old dropdown's picks are dropped.
+const CHOICE_KEY = "type-tracker:ai-choice:v2";
 
 function readPickedChoice() {
   try {
@@ -124,9 +125,14 @@ export function getPickedAiChoiceId() {
   return pickedChoiceId;
 }
 
-export function getAiChoice() {
+/**
+ * The admin's pick only applies to the AI chat. Quote refills (`purpose:
+ * "quotes"`) always use the deployment default, so the paid pools are written
+ * by one model whatever an admin is testing in the chat.
+ */
+export function getAiChoice({ purpose = "chat" } = {}) {
   return (
-    (pickAllowed && findAiChoice(pickedChoiceId)) ||
+    (purpose === "chat" && pickAllowed && findAiChoice(pickedChoiceId)) ||
     findAiChoice(defaultChoiceId) ||
     AI_CHOICES[0]
   );
@@ -814,14 +820,21 @@ export async function withModelFallback(fn, options = {}) {
     openTimeoutMs = OPEN_TIMEOUT_MS,
     onAttempt = null,
     label = "geminiClient",
+    // "chat" follows the admin's pick; "quotes" always uses the default.
+    purpose = "chat",
   } = options;
 
-  const choice = getAiChoice();
-  const fixedOrder = !explicitModels && choice.provider === "openrouter";
+  const choice = getAiChoice({ purpose });
+  const mixed = !explicitModels && choice.provider === "any";
+  const fixedOrder = !explicitModels && (choice.provider === "openrouter" || mixed);
   let pool;
   let pinnedModels = [];
   if (explicitModels) {
     pool = explicitModels;
+  } else if (mixed) {
+    // The choice's OpenRouter models in order, then every Gemini model.
+    const { pool: geminiPool } = await resolveGeminiPool({ provider: "gemini", models: [] });
+    pool = [...choice.models, ...geminiPool];
   } else if (fixedOrder) {
     pool = choice.models;
   } else {
@@ -841,6 +854,8 @@ export async function withModelFallback(fn, options = {}) {
   let lastError = new Error("No Gemini models available to call.");
   let lastRetryDelayMs = 0;
   let attempts = 0;
+  // Under "any", an OpenRouter account error skips the rest of OpenRouter.
+  let openRouterDown = false;
 
   for (let round = 0; round < maxRounds && candidates.length > 0; round++) {
     if (round > 0) await sleep(backoffDelay(round - 1, lastRetryDelayMs));
@@ -848,6 +863,7 @@ export async function withModelFallback(fn, options = {}) {
     const survivors = [];
     for (const model of candidates) {
       if (attempts >= maxTotalAttempts) break;
+      if (openRouterDown && isOpenRouterModel(model)) continue;
 
       let rerolls = 0;
       let busyRetries = 0;
@@ -891,10 +907,14 @@ export async function withModelFallback(fn, options = {}) {
             throw err;
           }
           // Our OpenRouter account (key missing or rejected, out of credit).
-          // Every OpenRouter model shares it, so rotating can't help.
+          // Every OpenRouter model shares it, so rotating among them can't
+          // help. Under "any" the Gemini models can still answer.
           if (info.status === "PROVIDER_ERROR") {
             err.providerError = true;
-            throw err;
+            if (!mixed) throw err;
+            console.warn(`[${label}] OpenRouter unavailable, moving on to Gemini: ${info.message}`);
+            openRouterDown = true;
+            break;
           }
 
           console.warn(
