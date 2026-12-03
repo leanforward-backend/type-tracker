@@ -8,7 +8,7 @@ const OPTIONS = [
 ];
 
 /**
- * Admin-only (shown on the Stats page): where the AI analysis and the rest of
+ * Admin-only (a row in the Stats page's Settings section): where the AI analysis and the rest of
  * the AI chat get their answers in this browser. Gemini calls Google directly;
  * Any tries the OpenRouter models first and falls back to Gemini. Until a side
  * is picked it follows the deployment's AI_DEFAULT_CHOICE (see
@@ -22,7 +22,7 @@ export function AiModelPicker({ defaultChoiceId }) {
   const activeSide = active.provider === "gemini" ? "gemini" : "any";
 
   return (
-    <div className="ai-source">
+    <div className="setting-row">
       <span id="ai-source-label" className="stat-label">
         AI analysis
       </span>

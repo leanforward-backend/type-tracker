@@ -18,6 +18,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 import { prepareMarkdown } from "./markdownPrep";
+import { getSourceLinks, sourceSearchUrl } from "../../settings/sourceLinks";
 import {
   ai,
   parseApiError,
@@ -39,6 +40,20 @@ const CATEGORY_SUBJECTS = {
   art: "art and art history",
   music: "music and music theory",
 };
+
+// The model can't look anything up, so any URL it writes is a guess: top-level
+// pages are usually right, deep links often dead or invented. With source
+// links on it names the source and the app links to a search for it (see the
+// `a` renderer below).
+const SOURCES_WITHOUT_LINKS =
+  "You cannot look anything up, so give no URLs. If a source is worth naming, give its author and title so the reader can search for it.";
+const SOURCES_WITH_LINKS = `You cannot look anything up, so never write a URL. End your first explanation with one or two sources the reader could read next, such as a well-known book, paper or official documentation, on a line starting "Further reading:". Write each as a Markdown link whose target is the single word search and whose text is the author and title, like [Goodfellow, Bengio & Courville, Deep Learning](search). The app turns each one into a web search. Name only sources you are sure exist. In follow-up answers, name a source the same way only when the reader asks for one or it adds something.`;
+
+// Plain text of a react-markdown (hast) node, for the search query.
+const hastText = (node) =>
+  node?.type === "text"
+    ? node.value
+    : (node?.children ?? []).map(hastText).join("");
 
 export const AiChat = ({ SENTENCES, category = "coding", topic }) => {
   const [messages, setMessages] = useState([]);
@@ -65,7 +80,7 @@ Keep that first explanation to 150 to 250 words in short paragraphs. Answer foll
 
 The panel renders Markdown and LaTeX ($...$ inline, $$...$$ on its own line for display).
 
-You cannot look anything up, so give no URLs. If a source is worth naming, give its author and title so the reader can search for it.`;
+${getSourceLinks() ? SOURCES_WITH_LINKS : SOURCES_WITHOUT_LINKS}`;
   };
 
   const scrollToBottom = () => {
@@ -482,11 +497,13 @@ You cannot look anything up, so give no URLs. If a source is worth naming, give 
                             </code>
                           );
                         },
-                        // eslint-disable-next-line no-unused-vars -- keep react-markdown's AST node off the DOM
                         a({ node, children, href, ...props }) {
+                          // A source named as [Author, Title](search).
+                          const query = href === "search" ? hastText(node) : "";
                           return (
                             <a
-                              href={href}
+                              href={query ? sourceSearchUrl(query) : href}
+                              title={query ? `Search for ${query}` : undefined}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="underline"

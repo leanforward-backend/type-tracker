@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
+import { Settings } from "./settings/Settings";
 import {
   Accordion,
   AccordionContent,
@@ -21,7 +22,7 @@ export default function Stats({
   storedQuotes,
   // Set for free accounts: the server only returns this many recent races.
   historyLimit = null,
-  // Admin-only settings (the AI model picker), shown above the stats.
+  // Admin-only settings (the AI model picker), shown in the Settings section.
   adminPanel = null,
 }) {
   // Every hook has to run before the empty-history early return below, or React
@@ -35,7 +36,6 @@ export default function Stats({
   if (history.length === 0) {
     return (
       <>
-        {adminPanel}
         <div className="card">
           <h2 className="title" style={{ fontSize: "2rem" }}>
             Statistics
@@ -44,6 +44,7 @@ export default function Stats({
             No games played yet. Start typing to track your progress!
           </p>
         </div>
+        <Settings adminRows={adminPanel} />
       </>
     );
   }
@@ -76,7 +77,6 @@ export default function Stats({
 
   return (
     <div className="container" style={{ padding: 0 }}>
-      {adminPanel}
       {truncated && (
         <p style={{ color: "var(--text-secondary)", marginTop: 0 }}>
           Showing your last {historyLimit} races. Your older races are still
@@ -316,6 +316,8 @@ export default function Stats({
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+
+      <Settings adminRows={adminPanel} />
     </div>
   );
 }
